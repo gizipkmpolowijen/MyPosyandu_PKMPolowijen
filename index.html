@@ -145,7 +145,7 @@ function gate(){return gp||(gp=new Promise(async resolve=>{
   function top(msg){wrap.innerHTML='';wrap.append(el('img',{className:'loginlogo',src:window.__LOGO,alt:'MyPosyandu'}),el('h1',{textContent:'Selamat datang, Bu Kader 👋'},[]),el('p',{className:'mut',textContent:msg||''}));wrap.firstChild.nextSibling.style.textAlign='center';wrap.lastChild.style.textAlign='center'}
   async function list(){top('Memuat daftar posyandu…');let names=[];SRV=0;try{const r=await fetch(API_URL+(API_URL.indexOf('?')<0?'?':'&')+'t='+Date.now());const j=await r.json();names=j.names||[];SRV=j.v||0;STAT=j.stat||null}catch(e){top((e&&e.name==='SyntaxError')?'Alamat server belum benar, atau aksesnya belum diatur ke Anyone. Hubungi tenaga kesehatan. (kode: respons bukan data)':'Tidak bisa terhubung ke server. Periksa internet lalu muat ulang halaman.');return}
     top('Pilih posyandu Anda untuk mulai melapor.');if(SRV<6)wrap.append(el('div',{className:'res',style:'border-left-color:var(--warn)',textContent:'⚠ Server belum diperbarui (versi lama, kode: v'+SRV+'). Kader belum bisa masuk. Hubungi tenaga kesehatan untuk memperbarui Code.gs lalu memilih New version di Deploy.'}));const card=pickList(names,enter);
-    card.append(el('button',{className:'btn sec',style:'width:100%;margin-top:6px',textContent:'Masuk sebagai tenaga kesehatan',onclick:()=>pin(null)}));wrap.append(card);wrap.append(el('p',{className:'mut',style:'text-align:center;font-size:.75rem;margin-top:4px',textContent:'Tampilan v13 · server v'+SRV}))}
+    card.append(el('button',{className:'btn sec',style:'width:100%;margin-top:6px',textContent:'Masuk sebagai tenaga kesehatan',onclick:()=>pin(null)}));wrap.append(card);wrap.append(el('p',{className:'mut',style:'text-align:center;font-size:.75rem;margin-top:4px',textContent:'Tampilan v14 · server v'+SRV}))}
   async function enter(n){if(SRV<6){top('Server belum diperbarui');wrap.append(el('p',{className:'mut',textContent:'Aplikasi di server masih versi lama dan masih meminta PIN kader. Hubungi tenaga kesehatan untuk memperbarui Code.gs (Deploy, lalu New version).'}),el('button',{className:'btn',textContent:'Kembali',onclick:list}));return}top('Masuk…');window.SESSX={pos:n,role:'kader'};try{const r=await api('login',{all:1});window.SESSX={pos:r.pos||n,role:'kader'};try{localStorage.setItem(LS,JSON.stringify({pos:n,role:'kader'}))}catch(e){}r.docs?applyAll(r):await refresh();done()}catch(e){window.SESSX=null;top(e.code==='auth'?'Posyandu tidak dikenali server. Muat ulang halaman atau hubungi tenaga kesehatan. (kode: auth)':e.code==='bad_response'?'Server memberi respons yang tidak dikenali. Hubungi tenaga kesehatan. (kode: respons)':e.code==='network'?'Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.':'Gagal memuat data ('+(e.message||'galat')+'). Coba lagi atau hubungi tenaga kesehatan.');wrap.append(el('button',{className:'btn',textContent:'Coba lagi',onclick:list}))}}
   function pin(name){top(name?name:'Tenaga kesehatan');const card=el('div',{className:'card'}),i=el('input',{type:'password',inputMode:'numeric',placeholder:'Masukkan PIN',autocomplete:'off'}),m=el('p',{className:'bad'});
     const go=async()=>{m.textContent='';b.disabled=true;window.SESSX={pin:i.value.trim(),pos:name||undefined};
@@ -220,8 +220,14 @@ function gzStats(pos,month){const g={st:0,stn:0,ws:0,wsn:0,uw:0,uwn:0,n:0};
     if(z.tbu!=null){g.stn++;if(z.tbu<-2)g.st++}if(z.bbtb!=null){g.wsn++;if(z.bbtb<-2)g.ws++}if(z.bbu!=null){g.uwn++;if(z.bbu<-2)g.uw++}});return g}
 const pct=(a,n)=>n?Math.round(a*1000/n)/10+'%':'-';
 function giziTable(ps,month){const cell=(a,n)=>h('td',{},a+' dari '+n+' ('+pct(a,n)+')');
-  return h('div',{class:'tw'},h('table',{},h('tr',{},['Posyandu','Stunting (TB/U < -2 SD)','Wasting (BB/TB < -2 SD)','Underweight (BB/U < -2 SD)'].map(c=>h('th',{},c))),
-    ps.map(p=>{const g=gzStats(p,month);return h('tr',{},h('td',{},p),cell(g.st,g.stn),cell(g.ws,g.wsn),cell(g.uw,g.uwn))})))}
+  const G=ps.map(p=>({p,...gzStats(p,month)})),K=['st','stn','ws','wsn','uw','uwn'],tot=G.reduce((a,g)=>{K.forEach(k=>a[k]=(a[k]||0)+g[k]);return a},{p:'Total semua posyandu'});
+  const tr=(g,t)=>h('tr',{style:t?'font-weight:700':''},h('td',{},g.p),cell(g.st,g.stn),cell(g.ws,g.wsn),cell(g.uw,g.uwn));
+  return h('div',{class:'tw'},h('table',{},h('tr',{},['Posyandu','Stunting (TB/U < -2 SD)','Wasting (BB/TB < -2 SD)','Underweight (BB/U < -2 SD)'].map(c=>h('th',{},c))),G.map(g=>tr(g)),G.length>1?tr(tot,1):''))}
+function skdnTable(ps,month){const K=['S','K','D','N','T','O','B','P'],rows=ps.map(p=>({p,...skdn(p,month)})),tot=rows.reduce((a,r)=>{K.forEach(k=>a[k]=(a[k]||0)+r[k]);return a},{p:'Total semua posyandu'});
+  const pc=(a,n)=>n?Math.round(a*100/n)+'%':'-';
+  const tr=(r,t)=>h('tr',{style:t?'font-weight:700':''},h('td',{},r.p),['S','K','D','N','T','O','B'].map(c=>h('td',{},r[c])),h('td',{class:!r.S?'mut':r.D*100/r.S>=85?'ok':r.D*100/r.S>=50?'warn':'bad'},pc(r.D,r.S)),h('td',{},pc(r.N,r.D)),h('td',{class:'mut'},r.P));
+  return h('div',{},h('div',{class:'tw'},h('table',{},h('tr',{},['Posyandu','S','K','D','N','T','O','B','% D/S','% N/D','Pindah'].map(c=>h('th',{},c))),rows.map(r=>tr(r)),rows.length>1?tr(tot,1):'')),
+    h('p',{class:'mut',style:'font-size:.8rem'},'% D/S = balita ditimbang dibanding yang terdaftar (target 85%). % N/D = balita yang berat badannya naik dibanding yang ditimbang.'))}
 
 const FL=[['mawar','🌹'],['melati','🌼'],['kenanga','🌼'],['kamboja','🌼'],['cempaka','🌼'],['seruni','🌼'],['krisan','🌼'],['dahlia','🌺'],['sepatu','🌺'],['bugenvil','🌺'],['bougenvil','🌺'],['flamboyan','🌺'],['kembang','🌸'],['anggrek','🌸'],['sakura','🌸'],['teratai','🪷'],['lotus','🪷'],['matahari','🌻'],['tulip','🌷'],['lavender','🪻'],['lavendel','🪻']];
 function flower(n){const l=String(n).toLowerCase();for(const[k,e]of FL)if(l.includes(k))return e;let x=0;for(const c of l)x=(x*31+c.charCodeAt(0))%997;return['🌸','🌼','🌺','🌷','🌻','🌹'][x%6]}
@@ -634,7 +640,7 @@ function adminView(){if(ADM.view==='daftar')return daftarView();const sel=h('sel
   const q=h('input',{placeholder:'Ketik nama…'});const mi=h('input',{type:'month',value:today().slice(0,7)}),out=h('div',{});
   const draw=()=>{out.innerHTML='';const rows=list(cs.value).filter(r=>(!sel.value||r.posyandu===sel.value)&&(!q.value||String(r.nama||'').toLowerCase().includes(q.value.toLowerCase()))).sort((a,b)=>['balita','bumil'].includes(cs.value)?String(a.nama).localeCompare(String(b.nama)):b.dibuat-a.dibuat);
     const sk=h('div',{class:'tw'});const ps=sel.value?[sel.value]:posList();
-    sk.append(h('table',{},h('tr',{},['Posyandu',...'SKDNTOB','Pindah'].map(c=>h('th',{},c))),ps.map(p=>{const r=skdn(p,mi.value);return h('tr',{},h('td',{},p),'SKDNTOB'.split('').map(c=>h('td',{},r[c])),h('td',{class:'mut'},r.P))})));
+    sk.append(skdnTable(ps,mi.value));
     out.append(h('h2',{},'Rekap SKDNTOB · Balita (0–59 bulan)'),mi,sk,h('h2',{class:'apras',style:'margin-top:14px'},'Rekap Apras (60–72 bulan)'),aprasTable(ps,mi.value));out.append(h('h2',{},'Status gizi (bulan terpilih)'),giziTable(ps,mi.value));out.append(h('h2',{},'Rekap ibu hamil'),bumilTable(ps));
     out.append(h('h2',{},rows.length+' data'+(rows.length>400?' (400 pertama ditampilkan, unduh CSV untuk semuanya)':'')));if(['balita','bumil'].includes(cs.value))out.append(h('p',{class:'mut',style:'font-size:.82rem'},'Ketuk judul kolom untuk mengurutkan. Ketuk lagi untuk membalik urutan.'));
     if(['balita','bumil'].includes(cs.value)){const dm=rows.filter(r=>!isNik(r.nik)).length;out.append(h('p',{class:dm?'warn':'ok'},dm?'⚠ '+dm+' data dengan NIK dummy / tidak 16 digit':'✓ Semua NIK 16 digit'))}if(cs.value==='bumil'){const kk=rows.map(katIbu);out.append(h('p',{class:'mut'},'KEK: '+kk.filter(x=>x.startsWith('KEK')).length+' · Risiko KEK: '+kk.filter(x=>x.startsWith('Risiko')).length))}
@@ -668,12 +674,58 @@ function pindahView(){let sel=null;const d={tgl:today(),ket:''},who=h('div',{});
   return h('div',{},h('div',{class:'top'},h('h1',{},'🚚 Balita Pindah'),back()),
     h('div',{class:'card'},h('p',{class:'mut',style:'margin-top:0'},'Balita yang sudah tidak tinggal di wilayah ini tidak akan muncul lagi di daftar timbang. Datanya tetap tersimpan dan bisa dilihat tenaga kesehatan.'),h('label',{},'Cari nama balita'),who,h('label',{},'Tanggal pindah'),dt,h('label',{},'Keterangan'),kt,btn),
     h('div',{class:'card'},h('b',{},'Balita pindah dari posyandu ini ('+moved.length+')'),moved.length?moved.map(b=>h('div',{class:'row'},h('span',{},b.nama,h('small',{class:'mut'},' · '+fmt(b.tgl_pindah)+(b.pindah_ket?' · '+b.pindah_ket:''))),h('button',{class:'ib',title:'Batalkan (salah tandai)',onclick:()=>kembalikan(b)},'↩'))):h('p',{class:'mut'},'Belum ada.')))}
-const MENU=[['balita','Balita Baru','Daftarkan balita baru','#e91e63','👶'],['bumil','Ibu Hamil Baru','Daftarkan ibu hamil','#f57c00','🤰'],['ukurbalita','Hasil Ukur Balita','Timbang, ukur, status gizi, SKDNTOB','#0b7a84','📏'],['periksabumil','Periksa Ibu Hamil','BB, tekanan darah, keluhan','#1c3f9e','🩺'],['melahirkan','Status Kehamilan','Melahirkan, abortus, atau masih hamil','#d81b60','🤱'],['mpasi','MPASI Baduta','Keragaman makanan baduta','#4caf50','🥣'],['pmt','Foto PMT','Unggah 1 foto kegiatan PMT','#8e24aa','📷'],['pindah','Balita Pindah','Catat balita yang sudah pindah wilayah','#6d4c41','🚚']];
+const DBK={tab:'daftar',ev:'naik',bln:'',open:'',q:'',lmax:60};
+const ukurBulan=(b,m)=>list('ukurbalita').filter(x=>x.balitaId===b.id&&String(x.tanggal||'').slice(0,7)===m).sort((a,c)=>c.tanggal.localeCompare(a.tanggal))[0];
+const aktifBalita=()=>list('balita').filter(b=>b.posyandu===state.pos&&!b.pindah&&b.tgl_lahir&&monthsBetween(b.tgl_lahir,today())<=72);
+function evalData(m){const o={naik:[],stunting:[],wasting:[],underweight:[],tanpa:0,ditimbang:0};
+  aktifBalita().forEach(b=>{const u=ukurBulan(b,m);if(!u)return;o.ditimbang++;const s=status(u);
+    if(s.t==='TIDAK NAIK')o.naik.push({b,x:['Naik '+s.gain+' g, minimal '+s.need+' g','bad']});
+    if(monthsBetween(b.tgl_lahir,u.tanggal)>=60)return;if(!b.jk){o.tanpa++;return}const z=zs(b,u);
+    if(z.tbu!=null&&z.tbu<-2)o.stunting.push({b,x:[katTBU(z.tbu)[0]+' · z '+z.tbu.toFixed(1),'bad']});
+    if(z.bbtb!=null&&z.bbtb<-2)o.wasting.push({b,x:[katBBTB(z.bbtb)[0]+' · z '+z.bbtb.toFixed(1),'bad']});
+    if(z.bbu!=null&&z.bbu<-2)o.underweight.push({b,x:[katBBU(z.bbu)[0]+' · z '+z.bbu.toFixed(1),'bad']})});
+  return o}
+function balitaDetail(b,m){const d=h('div',{style:'margin:-4px 0 10px 0'}),mm=mAge(b);
+  d.append(h('div',{class:'res'},h('b',{},'Identitas singkat'),h('div',{class:'mut'},[b.jk||'jenis kelamin belum diisi',mm!=null?mm+' bulan':'',b.tgl_lahir?'lahir '+fmt(b.tgl_lahir):'',b.nama_ibu?'ibu: '+b.nama_ibu:'',b.rt?'RT '+b.rt:''].filter(Boolean).join(' · '))));
+  const u=ukurBulan(b,m);
+  if(!u){d.append(h('div',{class:'res'},h('b',{class:'warn'},'Belum ditimbang bulan ini')));return d}
+  const s=status(u);
+  d.append(h('div',{class:'res'},h('b',{},'Hasil timbang '+fmt(u.tanggal)),h('div',{},'BB '+u.bb+' kg'+(u.tb?' · TB '+u.tb+' cm ('+(u.cara||'-').toLowerCase()+')':'')+(u.lila?' · LILA '+u.lila+' cm':'')+(u.lika?' · LIKA '+u.lika+' cm':'')),
+    h('div',{},h('b',{class:s.c},s.t),s.need?h('span',{class:'mut'},' (naik '+s.gain+' g, minimal '+s.need+' g)'):'')));
+  d.append(giziBlock(b,u));
+  if(!b.jk&&mm!=null&&mm<60)d.append(h('div',{class:'res'},h('b',{class:'warn'},'Jenis kelamin belum diisi, jadi status gizi belum bisa dihitung. Minta tenaga kesehatan melengkapinya.')));
+  return d}
+function bCard(b,m,extra){const u=ukurBulan(b,m),s=u?status(u):null,g=golongan(b),open=DBK.open===b.id,bd=[];
+  if(u){bd.push(h('span',{class:'bd mut'},'BB '+u.bb+' kg · '+fmt(u.tanggal)));if(s.t!=='Pengukuran pertama'&&s.t!=='-')bd.push(h('span',{class:'bd '+s.c},s.t))}else bd.push(h('span',{class:'bd warn'},'Belum ditimbang'));
+  if(extra)bd.push(h('span',{class:'bd '+extra[1]},extra[0]));
+  const card=h('div',{class:'lcard',style:'--c:'+(g.cls==='apras'?'#8e24aa':'#e91e63')+';cursor:pointer',onclick:()=>{DBK.open=open?'':b.id;render()}},
+    h('div',{class:'lav'},b.jk&&b.jk[0]==='P'?'👧':'👦'),h('div',{class:'lbody'},h('div',{class:'lname'},b.nama),h('div',{class:'lsub'},g.txt),h('div',{class:'lbadges'},bd)),h('div',{class:'mut',style:'align-self:center'},open?'▲':'▼'));
+  return open?h('div',{},card,balitaDetail(b,m)):card}
+function dataBalitaView(){const ev=DBK.tab==='evaluasi',m=ev&&DBK.bln?DBK.bln:today().slice(0,7);
+  const seg=h('div',{class:'seg'},[['daftar','Daftar balita'],['evaluasi','Evaluasi posyandu']].map(([k,l])=>h('button',{class:'segb'+(DBK.tab===k?' on':''),onclick:()=>{DBK.tab=k;DBK.open='';render()}},l)));
+  const wrap=h('div',{},h('div',{class:'top'},h('h1',{},'📋 Data & Evaluasi Balita'),back()),seg),body=h('div',{});
+  if(!ev){const q=h('input',{placeholder:'Cari nama balita atau nama ibu…'});q.value=DBK.q;
+    const fill=()=>{body.innerHTML='';const w=DBK.q.trim().toLowerCase(),all=aktifBalita(),rows=all.filter(b=>!w||[b.nama,b.nama_ibu].some(v=>String(v||'').toLowerCase().includes(w))).sort((a,b)=>String(a.nama).localeCompare(String(b.nama),'id'));
+      body.append(h('p',{class:'mut',style:'margin:10px 0'},h('b',{},rows.length),' balita'+(w?' cocok dengan pencarian':'')+' · sudah ditimbang bulan ini: '+all.filter(b=>ukurBulan(b,m)).length+' dari '+all.length));
+      if(!rows.length)body.append(h('div',{class:'res'},'Tidak ada data.'));
+      rows.slice(0,DBK.lmax).forEach(b=>body.append(bCard(b,m)));
+      if(rows.length>DBK.lmax)body.append(h('button',{class:'btn sec',style:'width:100%',onclick:()=>{DBK.lmax+=60;fill()}},'Tampilkan lebih banyak'))};
+    q.oninput=()=>{DBK.q=q.value;DBK.lmax=60;DBK.open='';fill()};wrap.append(h('div',{class:'card'},q,body));fill();return wrap}
+  const E=evalData(m),tot=aktifBalita().length,T=[['naik','Tidak naik'],['stunting','Stunting'],['wasting','Wasting'],['underweight','Underweight']],
+    DESC={naik:'Berat badan naik kurang dari batas minimal (KBM) dibanding penimbangan sebelumnya.',stunting:'TB/U di bawah -2 SD (pendek atau sangat pendek).',wasting:'BB/TB di bawah -2 SD (gizi kurang atau gizi buruk).',underweight:'BB/U di bawah -2 SD (berat badan kurang atau sangat kurang).'};
+  const mi=h('input',{type:'month',value:m});mi.onchange=()=>{DBK.bln=mi.value||today().slice(0,7);DBK.open='';render()};
+  const c=h('div',{class:'card'},h('label',{style:'margin-top:0'},'Bulan evaluasi'),mi,h('p',{style:'margin:10px 0 0'},'Ditimbang bulan ini: ',h('b',{},E.ditimbang+' dari '+tot+' balita'),tot?' ('+Math.round(E.ditimbang*100/tot)+'%)':''));
+  if(E.tanpa)c.append(h('p',{class:'warn',style:'margin:8px 0 0;font-size:.85rem'},E.tanpa+' balita belum bisa dinilai status gizinya karena jenis kelamin belum terisi.'));
+  c.append(h('div',{class:'chips'},T.map(([k,l])=>h('button',{class:'chip'+(DBK.ev===k?' on':''),onclick:()=>{DBK.ev=k;DBK.open='';render()}},l+' ('+E[k].length+')'))),h('p',{class:'mut',style:'font-size:.8rem;margin:0 0 8px'},DESC[DBK.ev]+' Hanya balita yang ditimbang pada bulan terpilih.'));
+  const rows=E[DBK.ev].sort((a,b)=>String(a.b.nama).localeCompare(String(b.b.nama),'id'));
+  if(!rows.length)c.append(h('div',{class:'res'},E.ditimbang?'🎉 Tidak ada balita pada kategori ini bulan ini.':'Belum ada balita yang ditimbang bulan ini.'));
+  rows.forEach(x=>c.append(bCard(x.b,m,x.x)));wrap.append(c);return wrap}
+const MENU=[['balita','Balita Baru','Daftarkan balita baru','#e91e63','👶'],['bumil','Ibu Hamil Baru','Daftarkan ibu hamil','#f57c00','🤰'],['ukurbalita','Hasil Ukur Balita','Timbang, ukur, status gizi, SKDNTOB','#0b7a84','📏'],['periksabumil','Periksa Ibu Hamil','BB, tekanan darah, keluhan','#1c3f9e','🩺'],['melahirkan','Status Kehamilan','Melahirkan, abortus, atau masih hamil','#d81b60','🤱'],['mpasi','MPASI Baduta','Keragaman makanan baduta','#4caf50','🥣'],['pmt','Foto PMT','Unggah 1 foto kegiatan PMT','#8e24aa','📷'],['pindah','Balita Pindah','Catat balita yang sudah pindah wilayah','#6d4c41','🚚'],['databalita','Data & Evaluasi Balita','Lihat data, hasil timbang, dan balita yang perlu perhatian','#2e7d32','📋']];
 function home(){return h('div',{},h('div',{class:'hero'},h('img',{class:'logo',src:LOGO,alt:'MyPosyandu'}),h('div',{class:'sp'},h('small',{},'Posyandu'),h('h1',{},flower(state.pos)+' '+state.pos)),h('button',{class:'ghost',onclick:()=>{if(window.SESSX&&SESSX.role==='kader'){logout();return}state.pos=null;render()}},window.SESSX&&SESSX.role==='kader'?'Keluar':'Ganti')),
   h('h2',{},'Mau lapor apa hari ini?'),h('div',{class:'tiles'},MENU.map((m,k)=>h('button',{class:'tile',style:'--c:'+m[3],onclick:()=>go(m[0])},h('span',{class:'ic'},m[4]),h('b',{},m[1]),h('small',{},k===2&&belumUkur().length?'🔔 '+belumUkur().length+' anak belum diukur bulan ini':k===4&&lewatHPL().length?'🔔 '+lewatHPL().length+' ibu hamil lewat HPL':k===3&&belumPeriksa().length?'🔔 '+belumPeriksa().length+' belum diperiksa bulan ini':m[2])))))}
 function render(){if(!loaded){$app.textContent='Memuat…';return}
   if(state.pos&&!state.admin&&posList().length&&!posList().includes(state.pos)){state.pos=null;try{localStorage.removeItem('posyandu')}catch(e){}}
-  const v=state.admin?adminView():!state.pos?login():({home,balita:()=>formView('balita'),bumil:()=>formView('bumil'),ukurbalita:ukurBalita,periksabumil:periksaBumil,melahirkan,mpasi,pmt,pindah:pindahView}[state.view]||home)();
+  const v=state.admin?adminView():!state.pos?login():({home,balita:()=>formView('balita'),bumil:()=>formView('bumil'),ukurbalita:ukurBalita,periksabumil:periksaBumil,melahirkan,mpasi,pmt,pindah:pindahView,databalita:dataBalitaView}[state.view]||home)();
   $app.innerHTML='';$app.append(v)}
 let t=null;
 function schedule(){clearTimeout(t);t=setTimeout(()=>{if(IMP.busy)return schedule();const a=document.activeElement;if(a&&a.matches&&a.matches('input,textarea,select'))return schedule();if(state.view!=='home'&&!state.admin&&[...document.querySelectorAll('#app input,#app textarea,#app select')].some(i=>i.value&&!['date','month','checkbox','file'].includes(i.type)&&!i.readOnly))return schedule();render()},300)}
